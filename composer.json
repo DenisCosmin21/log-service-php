@@ -1,14 +1,8 @@
 {
     "name": "deniscosmin21/log-service-php",
-    "autoload": {
-        "psr-4": {
-            "Deniscosmin21\\LogServicePhp\\": "src/"
-        },
-        "files": [
-            "src/Bootstrap/Bootstrap.php",
-            "src/Facades/LogData.php"
-        ]
-    },
+    "description": "PHP client and optional Laravel integration for LogService.",
+    "type": "library",
+    "license": "MIT",
     "authors": [
         {
             "name": "Draghici Denis Cosmin",
@@ -16,17 +10,26 @@
         }
     ],
     "require": {
-      "ext-curl": "*",
-      "ext-json": "*"
+        "php": "^8.0",
+        "ext-curl": "*",
+        "ext-json": "*"
     },
     "require-dev": {
-        "illuminate/support": "^11.0 || ^12.0",
-        "illuminate/log": "^11.0 || ^12.0"
+        "illuminate/log": "^11.0 || ^12.0",
+        "illuminate/support": "^11.0 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Deniscosmin21\\LogServicePhp\\": "src/"
+        },
+        "files": [
+            "src/Bootstrap/Bootstrap.php"
+        ]
     },
     "extra": {
         "laravel": {
             "providers": [
-                "LogServicePhp\\Laravel\\LogServiceProvider"
+                "Deniscosmin21\\LogServicePhp\\Laravel\\LogServiceProvider"
             ]
         }
     }
