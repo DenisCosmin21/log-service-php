@@ -1,12 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Deniscosmin21\LogServicePhp;
 
+use Deniscosmin21\LogServicePhp\Facades\LogData as LogDataFacade;
 use Deniscosmin21\LogServicePhp\Services\FileService;
 
 class LogData
 {
-
     private string $source = '';
     private string $type = '';
     private string $details = '';
@@ -20,97 +22,80 @@ class LogData
     {
         $this->source = FileService::getEnv('SOURCE');
 
-        $location = debug_backtrace();
-        if(array_key_exists(2, $location)){
-            $location_data = $location[2];
-            if(array_key_exists('class', $location_data)){
-                $this->location = $this->location . $location_data['class'];
-            }
-    
-            $this->location = $this->location . ' ' . $location_data['function'] . ' on line : ' . $location[1]['line'];
-        }
-        else{
-            $location = debug_backtrace()[1];
-            $this->location = $location['file'] . ' on line : ' . $location['line'];
+        $trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 4);
+        if (isset($trace[2])) {
+            $caller = $trace[2];
+            $class = $caller['class'] ?? '';
+            $function = $caller['function'] ?? '';
+            $line = $trace[1]['line'] ?? 0;
+
+            $this->location = $class . ' ' . $function . ' on line : ' . $line;
+        } elseif (isset($trace[1]) || isset($trace[0])) {
+            $caller = $trace[1] ?? $trace[0];
+            $file = $caller['file'] ?? '';
+            $line = $caller['line'] ?? 0;
+
+            $this->location = $file . ' on line : ' . $line;
         }
     }
 
-    public function __call($name, $arguments)
+    public function info(string $details = ''): self
     {
-        if($name != 'credentials'){
-
-            $details = '';
-            $type = '';
-
-            if(count($arguments) == 0){
-                $details = '';
-            }
-            else{
-                $details = $arguments[0];
-            }
-
-            if($name == 'info' || $name == 'Info'){
-                $type = 'info';
-            }
-            else if($name == 'error' || $name == 'Error')
-            {
-                $type = 'error';
-            }
-            else if($name == 'warning' || $name == 'Warning')
-            {
-                $type = 'warning';
-            }
-            else if($name == 'success' || $name == 'Success')
-            {
-                $type = 'success';
-            }
-
-            return $this->details($type, $details);
-        }
-        else{
-            if(gettype($arguments[0]) == 'array'){
-                $this->credentials = $arguments[0];
-            }
-            else{
-                $this->credentials = ['key' => $arguments[0], 'value' => $arguments[1]];
-            }
-            return $this;
-        }
+        return $this->details('info', $details);
     }
 
-    public function source($source)
+    public function error(string $details = ''): self
+    {
+        return $this->details('error', $details);
+    }
+
+    public function warning(string $details = ''): self
+    {
+        return $this->details('warning', $details);
+    }
+
+    public function success(string $details = ''): self
+    {
+        return $this->details('success', $details);
+    }
+
+    public function credentials(string|array $key, ?string $value = null): self
+    {
+        $this->credentials = is_array($key)
+            ? $key
+            : ['key' => $key, 'value' => $value];
+
+        return $this;
+    }
+
+    public function source(string $source): self
     {
         $this->source = $source;
         return $this;
     }
 
-    public function details($type = 'info', $details = '')
+    public function details(string $type = 'info', string $details = ''): self
     {
         $this->type = $type;
         $this->details = $details;
         return $this;
     }
 
-    public function email($email_list)
+    public function email(string|array $email_list): self
     {
         $this->send_notification = 'email';
-        if(gettype($email_list) == 'string'){
-            $this->email_list = $email_list;
-        }
-        else{
-            $this->email_list = implode(',', $email_list);
-        }
+        $this->email_list = is_string($email_list) ? $email_list : implode(',', $email_list);
 
         return $this;
     }
 
-    public function location(string $location)
+    public function location(string $location): self
     {
         $this->location = $location;
         return $this;
     }
 
-    public function sms($phone_number)
+    public function sms(string $phone_number): self
     {
         $this->send_notification = 'email_and_sms';
         $this->phone_number = $phone_number;
@@ -118,7 +103,7 @@ class LogData
         return $this;
     }
 
-    public function toArray() : array
+    public function toArray(): array
     {
         return [
             'source' => $this->source,
@@ -128,18 +113,16 @@ class LogData
             'email_list' => $this->email_list,
             'location' => $this->location,
             'phone_number' => $this->phone_number,
-            'credentials' => $this->credentials
+            'credentials' => $this->credentials,
         ];
     }
 
     public function __destruct()
     {
-        if(isset($this->credentials['key']) && isset($this->credentials['value'])){
-            \Deniscosmin21\LogServicePhp\Facades\LogData::saveLog($this->toArray(), $this->credentials['key']);
-        }
-        else
-        {
-            \Deniscosmin21\LogServicePhp\Facades\LogData::saveLog($this->toArray());
+        if (isset($this->credentials['key']) && isset($this->credentials['value'])) {
+            LogDataFacade::saveLog($this->toArray(), (string) $this->credentials['key']);
+        } else {
+            LogDataFacade::saveLog($this->toArray());
         }
     }
 }
