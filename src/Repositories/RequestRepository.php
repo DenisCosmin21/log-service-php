@@ -2,18 +2,31 @@
 
 namespace Deniscosmin21\LogServicePhp\Repositories;
 
+use Deniscosmin21\LogServicePhp\Services\FileService;
+
 class RequestRepository
 {
+    private const DEFAULT_API_URL = 'https://logs.mezoni.ro/api/logs';
+
     private $curl;
 
     public function __construct()
     {
-        $this->curl = curl_init("http://logservice-env-1.eba-wtnqyrgy.eu-central-1.elasticbeanstalk.com/api/save_logs");
-        curl_setopt($this->curl, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($this->curl, CURLOPT_POST, true);
-        curl_setopt($this->curl, CURLOPT_HTTPHEADER, [
-            "Content-Type: application/json",
-            "Accept: application/json"
+        $url = trim(FileService::getEnv('LOG_API_URL'));
+        if ($url === '') {
+            $url = self::DEFAULT_API_URL;
+        }
+
+        $this->curl = curl_init($url);
+        curl_setopt_array($this->curl, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_TIMEOUT => 3,
+            CURLOPT_HTTPHEADER => [
+                'Content-Type: application/json',
+                'Accept: application/json',
+            ],
         ]);
     }
 
@@ -24,16 +37,16 @@ class RequestRepository
 
         $response = curl_exec($this->curl);
 
-        return ['code' => curl_getinfo($this->curl, CURLINFO_HTTP_CODE), 'response' => json_decode($response, true), 'error' => curl_error($this->curl)];
+        return [
+            'code' => curl_getinfo($this->curl, CURLINFO_HTTP_CODE),
+            'response' => $response !== false ? json_decode($response, true) : null,
+            'error' => curl_error($this->curl),
+        ];
     }
 
     public function saveFailedLog(string $message, string $error, string $location)
     {
-        $file = fopen($location, "a");
-
-        fwrite($file, $message);
-        fwrite($file, '[Server error response] : ' . $error . PHP_EOL);
-
-        fclose($file);
+        $payload = $message . '[Server error response] : ' . $error . PHP_EOL;
+        file_put_contents($location, $payload, FILE_APPEND | LOCK_EX);
     }
 }

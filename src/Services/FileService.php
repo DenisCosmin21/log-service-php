@@ -8,49 +8,53 @@ class FileService
 
     public function findFile(string $fileName): ?string
     {
-        $path = dirname(__DIR__, 5);
+        $filePath = dirname(__DIR__, 5) . DIRECTORY_SEPARATOR . $fileName;
 
-        return $this->searchDirectory($path, $fileName);
-    }
-
-    public function searchDirectory(string $directory, string $fileName): ?string
-    {
-        $entries = scandir($directory);
-
-        foreach ($entries as $entry) {
-            if($entry == "." || $entry == "..")
-                continue;
-
-            if($entry == $fileName)
-                return realpath($directory . DIRECTORY_SEPARATOR . $entry);
-
-            if(is_dir($directory . DIRECTORY_SEPARATOR . $entry)){
-                $result = $this->searchDirectory($directory . DIRECTORY_SEPARATOR . $entry, $fileName);
-                if($result !== null){
-                    return $result;
-                }
-            }
-
+        if (!file_exists($filePath)) {
+            return null;
         }
 
-        return null;
+        return realpath($filePath) ?: $filePath;
     }
 
     public function readEnvFile(?string $filePath): array
     {
         $env = [];
-        if (!file_exists($filePath)) {
+        if ($filePath === null || !file_exists($filePath)) {
             return $env;
         }
 
         $lines = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($lines === false) {
+            return $env;
+        }
+
         foreach ($lines as $line) {
-            if (strpos(trim($line), '#') === 0) {
+            $trimmedLine = trim($line);
+            if ($trimmedLine === '' || str_starts_with($trimmedLine, '#') || !str_contains($line, '=')) {
                 continue;
             }
 
-            list($name, $value) = explode('=', $line, 2);
-            $env[trim($name)] = trim($value,  "\n\r\t\v\0\"");
+            [$name, $value] = explode('=', $line, 2);
+            $name = trim($name);
+            if ($name === '') {
+                continue;
+            }
+
+            $value = trim($value);
+            $len = strlen($value);
+            $isQuoted = $len >= 2 && (
+                ($value[0] === '"' && $value[$len - 1] === '"') ||
+                ($value[0] === "'" && $value[$len - 1] === "'")
+            );
+
+            if ($isQuoted) {
+                $value = substr($value, 1, -1);
+            } elseif (($commentPos = strpos($value, '#')) !== false) {
+                $value = trim(substr($value, 0, $commentPos));
+            }
+
+            $env[$name] = $value;
         }
 
         return $env;
@@ -73,7 +77,21 @@ class FileService
 
     public static function getEnv(string $key): string
     {
-        return self::$env[$key] ?? '';
+        if (isset(self::$env[$key])) {
+            return (string) self::$env[$key];
+        }
+
+        if (isset($_ENV[$key])) {
+            return (string) $_ENV[$key];
+        }
+
+        if (isset($_SERVER[$key])) {
+            return (string) $_SERVER[$key];
+        }
+
+        $value = getenv($key);
+
+        return $value !== false ? $value : '';
     }
 
     public static function setEnv(array $env): void

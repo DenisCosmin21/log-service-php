@@ -18,5 +18,16 @@
     "require": {
       "ext-curl": "*",
       "ext-json": "*"
+    },
+    "require-dev": {
+        "illuminate/support": "^11.0 || ^12.0",
+        "illuminate/log": "^11.0 || ^12.0"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "LogServicePhp\\Laravel\\LogServiceProvider"
+            ]
+        }
     }
 }

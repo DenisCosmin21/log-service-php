@@ -104,6 +104,12 @@ class LogData
         return $this;
     }
 
+    public function location(string $location)
+    {
+        $this->location = $location;
+        return $this;
+    }
+
     public function sms($phone_number)
     {
         $this->send_notification = 'email_and_sms';

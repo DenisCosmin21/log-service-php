@@ -17,8 +17,17 @@ class Bootstrap
         });
     }
 
+    public static function init(array $config = []): void
+    {
+        FileService::setEnv($config);
+    }
+
     public static function saveEnv()
     {
+        if (FileService::getEnv('API_KEY') !== '') {
+            return;
+        }
+
         $fileService = new FileService();
         $path = $fileService->findFile('.env');
         FileService::setEnv(array_merge($fileService->readEnvFile($path), $_ENV));
