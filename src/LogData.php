@@ -2,7 +2,6 @@
 
 namespace Deniscosmin21\LogServicePhp;
 
-use Deniscosmin21\LogServicePhp\SendRequest;
 use Deniscosmin21\LogServicePhp\Services\FileService;
 
 class LogData

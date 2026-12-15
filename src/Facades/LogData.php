@@ -10,7 +10,7 @@ class LogData
 
     public static function __callStatic($name, $arguments)
     {
-        $log = new Logger(true);
+        $log = new Logger();
         return $log->$name(...$arguments);
     }
 
