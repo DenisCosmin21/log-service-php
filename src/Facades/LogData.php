@@ -3,9 +3,14 @@
 namespace Deniscosmin21\LogServicePhp\Facades;
 
 use Deniscosmin21\LogServicePhp\LogData as Logger;
+use Deniscosmin21\LogServicePhp\Repositories\RequestRepository;
+use Deniscosmin21\LogServicePhp\Services\FileService;
+use Deniscosmin21\LogServicePhp\Services\RequestService;
 
 class LogData
 {
+    private const BATCH_SIZE = 20;
+
     private static array $logger = [];
 
     public static function __callStatic($name, $arguments)
@@ -25,6 +30,23 @@ class LogData
     public static function saveLog(array $log, string $key = 'main')
     {
         self::$logger[$key][] = $log;
+
+        if (count(self::$logger[$key]) >= self::BATCH_SIZE) {
+            self::flush();
+        }
+    }
+
+    public static function flush(): void
+    {
+        if (empty(self::$logger)) {
+            return;
+        }
+
+        $logs = self::$logger;
+        self::$logger = [];
+
+        $requestService = new RequestService(new RequestRepository(), new FileService());
+        $requestService->sendLogs($logs);
     }
 }
 

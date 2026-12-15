@@ -27,24 +27,36 @@ class RequestService
             if(count($logs) == 0)
                 continue;
 
-            if($key == 'main') {
-                 $resp = $this->repository->sendLogs($logs, FileService::getEnv('API_KEY'), FileService::getEnv('API_PASSWORD'));
-            }
-            else {
-                $password = $logs[0]['credentials']['value'];
-                $resp = $this->repository->sendLogs($logs, $key, $password);
+            if ($key == 'main') {
+                $apiKey = FileService::getEnv('API_KEY');
+                $apiPassword = FileService::getEnv('API_PASSWORD');
+            } else {
+                $firstLog = reset($logs);
+                $apiKey = (string) $key;
+                $apiPassword = $firstLog['credentials']['value'] ?? '';
             }
 
-            if($resp['code'] != 200 || $resp['error'] != '' || isset($resp['response']['errors'])) {
+            foreach ($logs as &$log) {
+                if (is_array($log)) {
+                    unset($log['credentials']);
+                }
+            }
+            unset($log);
+
+            $resp = $this->repository->sendLogs($logs, $apiKey, $apiPassword);
+
+            if ($resp['code'] < 200 || $resp['code'] >= 300 || $resp['error'] != '' || isset($resp['response']['errors'])) {
                 $errors = [];
 
-                if($resp['error'] != '')
+                if ($resp['error'] != '') {
                     $errors = $this->buildServerErrorResponse($resp['error'], count($logs));
-                else if(isset($resp['response']['errors']))
+                } elseif (isset($resp['response']['errors'])) {
                     $errors = $resp['response']['errors'];
-                else if(isset($resp['response']['message']))
+                } elseif (isset($resp['response']['message'])) {
                     $errors = $this->buildServerErrorResponse($resp['response']['message'], count($logs));
-
+                } else {
+                    $errors = $this->buildServerErrorResponse('HTTP ' . $resp['code'], count($logs));
+                }
 
                 $this->saveFailedLogs($logs, $errors);
             }
@@ -53,9 +65,19 @@ class RequestService
 
     private function saveFailedLogs(array $logs, array $errors)
     {
-        foreach($errors as $idLog => $error) {
+        foreach ($errors as $idLog => $error) {
+            $errorMessage = is_array($error)
+                ? implode('; ', array_map(static fn ($item) => is_scalar($item) ? (string) $item : (string) json_encode($item), $error))
+                : (string) $error;
+
+            if (!isset($logs[$idLog])) {
+                $message = '[ERROR log, in date : ' . date('Y-m-d h:i:sa') . '] : Key : ' . $idLog . ' ';
+                $this->repository->saveFailedLog($message, $errorMessage, $this->fileService->getLogFile('error'));
+                continue;
+            }
+
             $message = $this->createLogMessage($logs[$idLog]);
-            $this->repository->saveFailedLog($message, $error, $this->fileService->getLogFile($logs[$idLog]['type']));
+            $this->repository->saveFailedLog($message, $errorMessage, $this->fileService->getLogFile($logs[$idLog]['type'] ?? 'error'));
         }
     }
 
@@ -64,8 +86,12 @@ class RequestService
         $date = date('Y-m-d');
         $time = date('h:i:sa');
 
-        $message = '[' . strtoupper($log['type']) . ' log, in date : ' . $date . ' ' . $time . ']';
-        $message = $message . ' : Detalii : ' . $log['details'] . ' Locatie : ' . $log['location'];
+        $type = $log['type'] ?? '';
+        $details = $log['details'] ?? '';
+        $location = $log['location'] ?? '';
+
+        $message = '[' . strtoupper($type) . ' log, in date : ' . $date . ' ' . $time . ']';
+        $message = $message . ' : Detalii : ' . $details . ' Locatie : ' . $location;
 
         return $message;
     }
