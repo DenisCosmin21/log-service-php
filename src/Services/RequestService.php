@@ -27,6 +27,8 @@ class RequestService
             if(count($logs) == 0)
                 continue;
 
+            $logs = array_values($logs);
+
             if ($key == 'main') {
                 $apiKey = FileService::getEnv('API_KEY');
                 $apiPassword = FileService::getEnv('API_PASSWORD');

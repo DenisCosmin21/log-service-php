@@ -29,7 +29,13 @@ class LogData
 
     public static function saveLog(array $log, string $key = 'main')
     {
-        self::$logger[$key][] = $log;
+        $hash = self::generateLogHash($log);
+
+        if (isset(self::$logger[$key][$hash])) {
+            return;
+        }
+
+        self::$logger[$key][$hash] = $log;
 
         if (count(self::$logger[$key]) >= self::BATCH_SIZE) {
             self::flush();
@@ -42,11 +48,27 @@ class LogData
             return;
         }
 
-        $logs = self::$logger;
+        $logs = array_map('array_values', self::$logger);
         self::$logger = [];
 
         $requestService = new RequestService(new RequestRepository(), new FileService());
         $requestService->sendLogs($logs);
+    }
+
+    private static function generateLogHash(array $log): string
+    {
+        $type = (string) ($log['type'] ?? '');
+        $location = self::stripLineNumber((string) ($log['location'] ?? ''));
+        $message = (string) ($log['details'] ?? '');
+
+        return hash('sha256', $type . '||' . $location . '|' . $message);
+    }
+
+    private static function stripLineNumber(string $location): string
+    {
+        $withoutLine = preg_replace('/\s*on line\s*:\s*\d+\s*$/i', '', $location);
+
+        return trim($withoutLine ?? $location);
     }
 }
 
