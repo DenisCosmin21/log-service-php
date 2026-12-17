@@ -32,6 +32,7 @@ class LogData
         $hash = self::generateLogHash($log);
 
         if (isset(self::$logger[$key][$hash])) {
+            self::$logger[$key][$hash] = self::mergeDuplicateLog(self::$logger[$key][$hash], $log);
             return;
         }
 
@@ -69,6 +70,59 @@ class LogData
         $withoutLine = preg_replace('/\s*on line\s*:\s*\d+\s*$/i', '', $location);
 
         return trim($withoutLine ?? $location);
+    }
+
+    private static function mergeDuplicateLog(array $existing, array $incoming): array
+    {
+        $existingPriority = self::notificationPriority($existing['send_notification'] ?? 'false');
+        $incomingPriority = self::notificationPriority($incoming['send_notification'] ?? 'false');
+
+        if ($incomingPriority > $existingPriority) {
+            $existing['send_notification'] = $incoming['send_notification'];
+        }
+
+        $existingEmails = self::parseEmailList((string) ($existing['email_list'] ?? ''));
+        $incomingEmails = self::parseEmailList((string) ($incoming['email_list'] ?? ''));
+        if ($incomingEmails !== []) {
+            $existing['email_list'] = implode(',', array_values(array_unique(array_merge($existingEmails, $incomingEmails))));
+        }
+
+        $incomingPhone = trim((string) ($incoming['phone_number'] ?? ''));
+        if ($incomingPhone !== '' && trim((string) ($existing['phone_number'] ?? '')) === '') {
+            $existing['phone_number'] = $incomingPhone;
+        }
+
+        return $existing;
+    }
+
+    private static function notificationPriority(mixed $value): int
+    {
+        if ($value === false || $value === null) {
+            return 0;
+        }
+
+        $normalized = strtolower(trim((string) $value));
+
+        return match ($normalized) {
+            '', '0', 'false' => 0,
+            'email_and_sms' => 2,
+            default => 1,
+        };
+    }
+
+    /**
+     * @return string[]
+     */
+    private static function parseEmailList(string $emailList): array
+    {
+        if (trim($emailList) === '') {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map('trim', explode(',', $emailList)),
+            static fn (string $email): bool => $email !== ''
+        ));
     }
 }
 
