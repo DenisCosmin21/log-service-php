@@ -23,7 +23,8 @@
             "Deniscosmin21\\LogServicePhp\\": "src/"
         },
         "files": [
-            "src/Bootstrap/Bootstrap.php"
+            "src/Bootstrap/Bootstrap.php",
+            "src/Facades/LogData.php"
         ]
     },
     "extra": {
